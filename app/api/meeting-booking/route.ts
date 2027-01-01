@@ -9,7 +9,7 @@ import {
   renderMeetingBookingClientEmail,
   renderMeetingBookingOwnerPlain,
 } from '@/lib/emails/templates'
-import { personNameSchema } from '@/lib/forms-anti-spam'
+import { formSubmissionAllowed, hasMessageLink, LIMIT_ERROR, personNameSchema } from '@/lib/forms-anti-spam'
 import { saveLead } from '@/lib/leads/store'
 import { leadFields } from '@/lib/leads/types'
 
@@ -129,13 +129,20 @@ export async function POST(req: Request) {
       )
     }
 
+    // Po sprawdzeniu slotu: zajęty termin nie zużywa dziennego limitu.
+    if (!(await formSubmissionAllowed({ form: 'meeting', ip, email: data.email }))) {
+      return NextResponse.json({ ok: false, error: LIMIT_ERROR }, { status: 429 })
+    }
+
     const rules = await getBookingRules()
     const startIso = warsawSlotToIso(data.date, data.time)
     const endIso = new Date(new Date(startIso).getTime() + rules.slotMinutes * 60 * 1000).toISOString()
     const dateLabel = polishDate(data.date)
 
-    await saveLead({
+    const suspicious = hasMessageLink(data.topic)
+    const leadId = await saveLead({
       form: 'meeting',
+      status: suspicious ? 'spam' : 'new',
       name: data.name,
       email: data.email,
       company: data.company,
@@ -146,6 +153,15 @@ export async function POST(req: Request) {
         ['Czas trwania', `${rules.slotMinutes} min`],
       ]),
     })
+
+    // Nie rezerwujemy terminu, więc nie udajemy sukcesu: klient czekałby na spotkanie, którego nie ma.
+    if (suspicious && leadId) {
+      hits.delete(`${ip}:${data.email}`) // poprawiony formularz można wysłać od razu
+      return NextResponse.json(
+        { ok: false, error: 'Usuń link z tematu rozmowy i wyślij ponownie. Link podasz na spotkaniu.' },
+        { status: 400 },
+      )
+    }
 
     const summary = `Rozmowa ${rules.slotMinutes} min — ${data.name}${data.company ? ` (${data.company})` : ''}`
     const description =

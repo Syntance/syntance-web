@@ -8,7 +8,7 @@ import {
   renderQuoteRequestOwnerEmail,
   renderQuoteRequestOwnerPlainText,
 } from "@/lib/emails/templates";
-import { personNameSchema } from "@/lib/forms-anti-spam";
+import { formSubmissionAllowed, hasMessageLink, LIMIT_ERROR, personNameSchema } from "@/lib/forms-anti-spam";
 import { saveLead, setLeadReference } from "@/lib/leads/store";
 import { leadFields } from "@/lib/leads/types";
 
@@ -81,7 +81,7 @@ export async function POST(req: Request) {
   try {
     const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "0.0.0.0";
     if (limited(ip)) {
-      return NextResponse.json({ ok: false, error: "Too many requests" }, { status: 429 });
+      return NextResponse.json({ ok: false, error: LIMIT_ERROR }, { status: 429 });
     }
 
     const json = await req.json();
@@ -93,10 +93,15 @@ export async function POST(req: Request) {
     }
 
     const { name, email, companyName, phone, description, hasExistingSite, existingSiteUrl, booking } = parsed.data;
+    if (!(await formSubmissionAllowed({ form: "booking", ip, email }))) {
+      return NextResponse.json({ ok: false, error: LIMIT_ERROR }, { status: 429 });
+    }
 
     // Zapis przed Attio i mailami: awaria zewnętrznej usługi nie może zgubić leada.
+    const suspicious = hasMessageLink(description);
     const leadId = await saveLead({
       form: "quote",
+      status: suspicious ? "spam" : "new",
       name,
       email,
       phone,
@@ -116,6 +121,9 @@ export async function POST(req: Request) {
         ["Adres obecnej strony", existingSiteUrl],
       ]),
     });
+
+    // Oznaczone jako spam: lead czeka w magazynie, bez maili. Gdy zapis się nie udał, wysyłamy normalnie, żeby nic nie zginęło.
+    if (suspicious && leadId) return NextResponse.json({ ok: true });
 
     // Numer zlecenia z istniejących deali w Attio (nie z CMS)
     const bookingId = await getNextOrderNumberFromAttio();

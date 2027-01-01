@@ -1,13 +1,15 @@
 import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb, hasDb, schema } from '@/lib/db'
-import { LEAD_FORMS, LEAD_STATUSES, type LeadDetail, type LeadField, type LeadForm, type LeadListItem } from './types'
+import { LEAD_FORMS, LEAD_STATUSES, type LeadDetail, type LeadField, type LeadForm, type LeadListItem, type LeadStatus } from './types'
 
 const L = schema.leads
 const SAVE_TIMEOUT_MS = 5_000
 
 export interface NewLead {
   form: LeadForm
+  /** Domyślnie `new`; formularz ustawia `spam`, gdy w treści jest link. */
+  status?: LeadStatus
   name: string
   email: string
   phone?: string
@@ -34,6 +36,7 @@ export async function saveLead(lead: NewLead): Promise<string | null> {
         .insert(L)
         .values({
           form: lead.form,
+          status: lead.status ?? 'new',
           name: lead.name,
           email: lead.email,
           phone: lead.phone || null,

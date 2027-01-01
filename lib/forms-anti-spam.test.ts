@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/rate-limit', () => ({ rateLimit: vi.fn() }))
 
-import { formSubmissionAllowed, personNameSchema } from './forms-anti-spam'
+import { formSubmissionAllowed, hasMessageLink, personNameSchema } from './forms-anti-spam'
 import { rateLimit } from '@/lib/rate-limit'
 
 describe('personNameSchema', () => {
@@ -19,6 +19,16 @@ describe('personNameSchema', () => {
 
   it.each(['Jan Kowalski', 'J.Kowalski', 'Jan.Kowalski', "Anna O'Neil-Żółć", 'ABC Sp. z o.o.', 'dr inż. Ewa Nowak'])('przepuszcza %j', (name) => {
     expect(personNameSchema.safeParse(name).success).toBe(true)
+  })
+})
+
+describe('hasMessageLink', () => {
+  it.each(['-> https://share.google/abc < gift', 'Zobacz www.example.test', 'kup na bit.ly/abc', 'HTTP://X.TEST'])('wykrywa link w %j', (text) => {
+    expect(hasMessageLink(text)).toBe(true)
+  })
+
+  it.each([undefined, '', 'Mam stronę firma.pl i sklep.', 'Proszę o kontakt: jan@firma.pl', 'Node.js/React, 24/7, ok. 5 tys./mies.'])('przepuszcza %j', (text) => {
+    expect(hasMessageLink(text)).toBe(false)
   })
 })
 
