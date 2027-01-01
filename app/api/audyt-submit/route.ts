@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { Resend } from 'resend'
+import { formSubmissionAllowed, personNameSchema } from '@/lib/forms-anti-spam'
 
 /* ----------------------------------------------------------------------
  * Handler dla formularza /porozmawiajmy (audyt strony).
@@ -33,7 +34,7 @@ const schema = z.object({
     'porozmawiac',
   ]),
   pain: z.string().max(500).optional().default(''),
-  fullName: z.string().min(2).max(120),
+  fullName: personNameSchema,
   email: z.string().email(),
   budget: z.enum(['<10', '10-30', '30-60', '60+', 'niewiem']),
   timeline: z.enum(['1m', '1-3m', '3-6m', 'bez']),
@@ -160,6 +161,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true })
     }
 
+    if (!(await formSubmissionAllowed({ form: 'audyt', ip, email: parsed.data.email }))) {
+      return NextResponse.json(
+        { ok: false, error: 'Za dużo zgłoszeń. Napisz na kontakt@syntance.com.' },
+        { status: 429 },
+      )
+    }
+
     const p = parsed.data
     const t = tier(p)
     const url = normalizeUrl(p.websiteUrl)
@@ -174,7 +182,7 @@ export async function POST(req: Request) {
 
 Dzięki za zgłoszenie. Twój raport (5 różnic + plan) wróci do Ciebie do ${reportDate} (3 dni robocze).
 
-W międzyczasie sprawdzam już Twoją stronę: ${url}.
+W międzyczasie sprawdzam już Twoją stronę.
 
 Tier audytu: ${t}.
 ${

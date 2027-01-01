@@ -6,9 +6,10 @@ import {
   renderContactFormClientEmail,
   renderContactFormOwnerPlain,
 } from "@/lib/emails/templates";
+import { formSubmissionAllowed, NAME_ERROR, personNameSchema } from "@/lib/forms-anti-spam";
 
 const schema = z.object({
-  name: z.string().min(2).max(120),
+  name: personNameSchema,
   email: z.string().email(),
   phone: z.string().min(9).max(20).transform(val => val.replace(/\D/g, '')).refine(val => val.length >= 9, {
     message: "Numer telefonu musi mieć minimum 9 cyfr"
@@ -69,7 +70,11 @@ export async function POST(req: Request) {
     const json = await req.json();
     const parsed = schema.safeParse(json);
     if (!parsed.success || (parsed.data.hp && parsed.data.hp.length > 0)) {
-      return NextResponse.json({ ok: false }, { status: 400 });
+      const badName = parsed.error?.issues.some((issue) => issue.message === NAME_ERROR);
+      return NextResponse.json(badName ? { ok: false, error: NAME_ERROR } : { ok: false }, { status: 400 });
+    }
+    if (!(await formSubmissionAllowed({ form: "contact", ip, email: parsed.data.email }))) {
+      return NextResponse.json({ ok: false, error: "Za dużo zgłoszeń. Napisz na kontakt@syntance.com." }, { status: 429 });
     }
 
     const { name, email, phone, message, source, partner } = parsed.data;

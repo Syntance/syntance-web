@@ -8,6 +8,7 @@ import {
   renderQuoteRequestOwnerEmail,
   renderQuoteRequestOwnerPlainText,
 } from "@/lib/emails/templates";
+import { personNameSchema } from "@/lib/forms-anti-spam";
 
 const bookingSchema = z.object({
   projectType: z.string(),
@@ -21,7 +22,7 @@ const bookingSchema = z.object({
 });
 
 const schema = z.object({
-  name: z.string().min(2).max(120),
+  name: personNameSchema,
   email: z.string().email(),
   companyName: z.string().max(120).optional(),
   phone: z.string().max(40).optional(),
