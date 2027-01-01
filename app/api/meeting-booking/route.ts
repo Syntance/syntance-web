@@ -9,9 +9,10 @@ import {
   renderMeetingBookingClientEmail,
   renderMeetingBookingOwnerPlain,
 } from '@/lib/emails/templates'
+import { personNameSchema } from '@/lib/forms-anti-spam'
 
 const schema = z.object({
-  name: z.string().min(2).max(120),
+  name: personNameSchema,
   email: z.string().email(),
   company: z.string().max(160).optional(),
   topic: z.string().max(2000).optional(),

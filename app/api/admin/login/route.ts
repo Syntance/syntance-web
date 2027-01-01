@@ -34,6 +34,7 @@ export async function POST(req: Request) {
     rateLimit({ key: `login:ip:${ipHash}`, limit: 10, windowSec: 600, failOpen: false }),
     rateLimit({ key: `login:email:${email}`, limit: 5, windowSec: 900, failOpen: false }),
   ])
+  if (byIp.unavailable || byEmail.unavailable) return fail('Logowanie chwilowo niedostępne: awaria limitera (Redis).', 503)
   if (!byIp.ok || !byEmail.ok) {
     const retryAfter = Math.max(byIp.retryAfter, byEmail.retryAfter)
     return NextResponse.json(

@@ -25,6 +25,10 @@
     {
       "path": "/api/cron/studio-retention",
       "schedule": "15 3 * * *"
+    },
+    {
+      "path": "/api/cron/redis-keepalive",
+      "schedule": "0 7 * * *"
     }
   ]
 }
