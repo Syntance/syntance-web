@@ -24,6 +24,7 @@ export const MAGAZYN_SECTIONS: MagazynSection[] = [
     href: '/magazyn',
     items: [
       { href: '/magazyn', label: 'Przegląd', exact: true },
+      { href: '/magazyn/leady', label: 'Leady' },
       { href: '/magazyn/rezerwacje', label: 'Rezerwacje' },
       { href: '/magazyn/blokady', label: 'Blokady' },
       { href: '/magazyn/regulamin', label: 'Reguły bookingu' },

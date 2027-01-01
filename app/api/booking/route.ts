@@ -9,6 +9,8 @@ import {
   renderQuoteRequestOwnerPlainText,
 } from "@/lib/emails/templates";
 import { personNameSchema } from "@/lib/forms-anti-spam";
+import { saveLead, setLeadReference } from "@/lib/leads/store";
+import { leadFields } from "@/lib/leads/types";
 
 const bookingSchema = z.object({
   projectType: z.string(),
@@ -92,8 +94,32 @@ export async function POST(req: Request) {
 
     const { name, email, companyName, phone, description, hasExistingSite, existingSiteUrl, booking } = parsed.data;
 
+    // Zapis przed Attio i mailami: awaria zewnętrznej usługi nie może zgubić leada.
+    const leadId = await saveLead({
+      form: "quote",
+      name,
+      email,
+      phone,
+      company: companyName,
+      message: description,
+      source: "konfigurator",
+      fields: leadFields([
+        ["Typ projektu", booking.projectType],
+        ["Cena netto", `${booking.priceNetto} PLN`],
+        ["Cena brutto", `${booking.priceBrutto} PLN`],
+        ["Zaliczka", `${booking.deposit} PLN`],
+        ["Dni pracy", booking.days],
+        ["Godziny", booking.hours],
+        ["Liczba pozycji", booking.itemsCount],
+        ["Wybrane pozycje", booking.items],
+        ["Ma obecną stronę", hasExistingSite],
+        ["Adres obecnej strony", existingSiteUrl],
+      ]),
+    });
+
     // Numer zlecenia z istniejących deali w Attio (nie z CMS)
     const bookingId = await getNextOrderNumberFromAttio();
+    await setLeadReference(leadId, bookingId);
 
     // Prepare acceptance URLs with encoded client data for email confirmation
     const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://syntance.com';

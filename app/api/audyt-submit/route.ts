@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { Resend } from 'resend'
 import { formSubmissionAllowed, personNameSchema } from '@/lib/forms-anti-spam'
+import { saveLead } from '@/lib/leads/store'
+import { leadFields } from '@/lib/leads/types'
 
 /* ----------------------------------------------------------------------
  * Handler dla formularza /porozmawiajmy (audyt strony).
@@ -173,6 +175,29 @@ export async function POST(req: Request) {
     const url = normalizeUrl(p.websiteUrl)
     const reportDate = fmtDate(addBusinessDays(new Date(), 3))
     const ownerTo = process.env.CONTACT_TO_EMAIL ?? 'kamil@syntance.com'
+
+    // Zapis przed mailami: awaria poczty nie może zgubić leada.
+    await saveLead({
+      form: 'audit',
+      name: p.fullName,
+      email: p.email,
+      phone: p.phone,
+      message: p.pain,
+      source: 'audyt',
+      fields: leadFields([
+        ['Strona', url],
+        ['Status strony', HAS_WEBSITE_LABEL[p.hasWebsite]],
+        ['Branża', INDUSTRY_LABEL[p.industry]],
+        ['Cel', GOAL_LABEL[p.goal]],
+        ['Budżet', BUDGET_LABEL[p.budget]],
+        ['Termin', TIMELINE_LABEL[p.timeline]],
+        ['Tier', t],
+        ['Raport obiecany na', reportDate],
+        ['UTM source', p.utm?.utm_source],
+        ['UTM medium', p.utm?.utm_medium],
+        ['UTM campaign', p.utm?.utm_campaign],
+      ]),
+    })
 
     const resendClient = getResend()
 

@@ -10,6 +10,8 @@ import {
   renderMeetingBookingOwnerPlain,
 } from '@/lib/emails/templates'
 import { personNameSchema } from '@/lib/forms-anti-spam'
+import { saveLead } from '@/lib/leads/store'
+import { leadFields } from '@/lib/leads/types'
 
 const schema = z.object({
   name: personNameSchema,
@@ -131,6 +133,20 @@ export async function POST(req: Request) {
     const startIso = warsawSlotToIso(data.date, data.time)
     const endIso = new Date(new Date(startIso).getTime() + rules.slotMinutes * 60 * 1000).toISOString()
     const dateLabel = polishDate(data.date)
+
+    await saveLead({
+      form: 'meeting',
+      name: data.name,
+      email: data.email,
+      company: data.company,
+      message: data.topic,
+      source: data.source,
+      fields: leadFields([
+        ['Termin rozmowy', `${dateLabel}, ${data.time}`],
+        ['Czas trwania', `${rules.slotMinutes} min`],
+      ]),
+    })
+
     const summary = `Rozmowa ${rules.slotMinutes} min — ${data.name}${data.company ? ` (${data.company})` : ''}`
     const description =
       [

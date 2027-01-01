@@ -12,6 +12,7 @@ import { magazynInputClass } from '@/components/magazyn/ui'
 const ERROR_PL: Record<string, string> = {
   UNKNOWN_LICENSE: 'Nie znaleziono licencji.',
   UNKNOWN_CODE: 'Nie znaleziono kodu.',
+  UNKNOWN_LEAD: 'Nie znaleziono leada.',
   UNKNOWN_CUSTOMER: 'Nie znaleziono klienta.',
   CODE_EXISTS: 'Taki kod już istnieje.',
   INVALID_CODE_FORMAT: 'Kod: 3–32 znaków A–Z, 0–9, „-” lub „_”.',
