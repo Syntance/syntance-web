@@ -6,7 +6,7 @@ import {
   renderContactFormClientEmail,
   renderContactFormOwnerPlain,
 } from "@/lib/emails/templates";
-import { formSubmissionAllowed, NAME_ERROR, personNameSchema } from "@/lib/forms-anti-spam";
+import { formSubmissionAllowed, hasMessageLink, LIMIT_ERROR, NAME_ERROR, personNameSchema } from "@/lib/forms-anti-spam";
 import { saveLead } from "@/lib/leads/store";
 import { leadFields } from "@/lib/leads/types";
 
@@ -76,7 +76,7 @@ export async function POST(req: Request) {
       return NextResponse.json(badName ? { ok: false, error: NAME_ERROR } : { ok: false }, { status: 400 });
     }
     if (!(await formSubmissionAllowed({ form: "contact", ip, email: parsed.data.email }))) {
-      return NextResponse.json({ ok: false, error: "Za dużo zgłoszeń. Napisz na kontakt@syntance.com." }, { status: 429 });
+      return NextResponse.json({ ok: false, error: LIMIT_ERROR }, { status: 429 });
     }
 
     const { name, email, phone, message, source, partner } = parsed.data;
@@ -84,8 +84,10 @@ export async function POST(req: Request) {
     const formattedPhone = phone.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
 
     // Zapis przed mailami: awaria poczty nie może zgubić leada.
-    await saveLead({
+    const suspicious = hasMessageLink(message);
+    const leadId = await saveLead({
       form: "contact",
+      status: suspicious ? "spam" : "new",
       name,
       email,
       phone: formattedPhone,
@@ -97,6 +99,9 @@ export async function POST(req: Request) {
         ["Wolumen roczny", partner?.yearlyVolume],
       ]),
     });
+
+    // Oznaczone jako spam: lead czeka w magazynie, bez maili. Gdy zapis się nie udał, wysyłamy normalnie, żeby nic nie zginęło.
+    if (suspicious && leadId) return NextResponse.json({ ok: true });
 
     const emailTemplates = await getEmailTemplates();
     const firstName = name.split(' ')[0] ?? name;

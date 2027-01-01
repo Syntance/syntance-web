@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { Resend } from 'resend'
-import { formSubmissionAllowed, personNameSchema } from '@/lib/forms-anti-spam'
+import { formSubmissionAllowed, hasMessageLink, LIMIT_ERROR, personNameSchema } from '@/lib/forms-anti-spam'
 import { saveLead } from '@/lib/leads/store'
 import { leadFields } from '@/lib/leads/types'
 
@@ -165,7 +165,7 @@ export async function POST(req: Request) {
 
     if (!(await formSubmissionAllowed({ form: 'audyt', ip, email: parsed.data.email }))) {
       return NextResponse.json(
-        { ok: false, error: 'Za dużo zgłoszeń. Napisz na kontakt@syntance.com.' },
+        { ok: false, error: LIMIT_ERROR },
         { status: 429 },
       )
     }
@@ -177,8 +177,10 @@ export async function POST(req: Request) {
     const ownerTo = process.env.CONTACT_TO_EMAIL ?? 'kamil@syntance.com'
 
     // Zapis przed mailami: awaria poczty nie może zgubić leada.
-    await saveLead({
+    const suspicious = hasMessageLink(p.pain)
+    const leadId = await saveLead({
       form: 'audit',
+      status: suspicious ? 'spam' : 'new',
       name: p.fullName,
       email: p.email,
       phone: p.phone,
@@ -198,6 +200,9 @@ export async function POST(req: Request) {
         ['UTM campaign', p.utm?.utm_campaign],
       ]),
     })
+
+    // Oznaczone jako spam: lead czeka w magazynie, bez maili. Gdy zapis się nie udał, wysyłamy normalnie, żeby nic nie zginęło.
+    if (suspicious && leadId) return NextResponse.json({ ok: true, tier: t })
 
     const resendClient = getResend()
 

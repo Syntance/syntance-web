@@ -139,6 +139,10 @@ export function BookingModal({
         }),
       })
 
+      if (response.status === 429) {
+        setError('Za dużo zgłoszeń. Spróbuj później albo napisz na kontakt@syntance.com.')
+        return
+      }
       if (!response.ok) {
         throw new Error('Nie udało się wysłać zapytania')
       }

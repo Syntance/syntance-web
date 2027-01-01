@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
 
 export default function LeadsPage() {
   return (
-    <StudioFrame title="Leady" description="Zgłoszenia z formularzy: kontakt, audyt, wycena i rozmowa. Przechowywane 24 miesiące od ostatniej zmiany.">
+    <StudioFrame title="Leady" description="Zgłoszenia z formularzy: kontakt, audyt, wycena i rozmowa. Zgłoszenia z linkiem w treści dostają status Spam i nie wysyłają maila. Przechowywane 24 miesiące od ostatniej zmiany.">
       <LeadsList />
     </StudioFrame>
   )
