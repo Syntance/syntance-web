@@ -7,6 +7,8 @@ import {
   renderContactFormOwnerPlain,
 } from "@/lib/emails/templates";
 import { formSubmissionAllowed, NAME_ERROR, personNameSchema } from "@/lib/forms-anti-spam";
+import { saveLead } from "@/lib/leads/store";
+import { leadFields } from "@/lib/leads/types";
 
 const schema = z.object({
   name: personNameSchema,
@@ -80,6 +82,21 @@ export async function POST(req: Request) {
     const { name, email, phone, message, source, partner } = parsed.data;
     const resendClient = getResend();
     const formattedPhone = phone.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+
+    // Zapis przed mailami: awaria poczty nie może zgubić leada.
+    await saveLead({
+      form: "contact",
+      name,
+      email,
+      phone: formattedPhone,
+      message,
+      source,
+      fields: leadFields([
+        ["Typ podmiotu", partner?.entityType],
+        ["Preferowany tryb", partner?.preferredMode],
+        ["Wolumen roczny", partner?.yearlyVolume],
+      ]),
+    });
 
     const emailTemplates = await getEmailTemplates();
     const firstName = name.split(' ')[0] ?? name;

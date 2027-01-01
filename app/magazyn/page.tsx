@@ -4,6 +4,7 @@ import { hasDb } from '@/lib/db'
 import { Calendar, Clock, ExternalLink } from 'lucide-react'
 import { StatCard } from '@/components/magazyn/kit'
 import { getStudioStats } from '@/lib/studio/admin-queries'
+import { countNewLeads } from '@/lib/leads/store'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,12 +19,13 @@ function formatDateTime(iso: string) {
 }
 
 const MODULE_TILES = [
+  { href: '/magazyn/leady', title: 'Leady', desc: 'Zgłoszenia ze wszystkich formularzy' },
   { href: '/magazyn/studio', title: 'Syntance Studio', desc: 'Licencje, klienci, kody promocyjne' },
   { href: '/magazyn/seo', title: 'SEO', desc: 'Meta tagi globalne i per strona' },
   { href: '/magazyn/cms', title: 'CMS', desc: 'FAQ i portfolio' },
   { href: '/magazyn/emaile', title: 'E-maile', desc: 'Szablony transakcyjne' },
   { href: '/magazyn/cennik', title: 'Cennik', desc: 'Konfigurator i pozycje' },
-  { href: '/magazyn/rezerwacje', title: 'Rezerwacje', desc: 'Spotkania i leady' },
+  { href: '/magazyn/rezerwacje', title: 'Rezerwacje', desc: 'Umówione spotkania' },
   { href: '/magazyn/ustawienia', title: 'Ustawienia', desc: 'Płatności i umowy' },
 ]
 
@@ -39,7 +41,7 @@ export default async function MagazynDashboard() {
     countBookingsSince(sevenDaysAgo.toISOString()),
   ])
 
-  const studio = await getStudioStats('studio').catch(() => null)
+  const [studio, newLeads] = await Promise.all([getStudioStats('studio').catch(() => null), countNewLeads().catch(() => null)])
 
   const stats = [
     { label: 'Rezerwacje · 7 dni', value: count7d },
@@ -68,6 +70,12 @@ export default async function MagazynDashboard() {
           </div>
         ))}
       </div>
+
+      {newLeads !== null ? (
+        <section aria-label="Leady" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard label="Nowe leady" value={newLeads} hint="Czekają na odpowiedź" href="/magazyn/leady?status=new" />
+        </section>
+      ) : null}
 
       {studio ? (
         <section aria-label="Syntance Studio" className="space-y-3">

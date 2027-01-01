@@ -1,12 +1,13 @@
 import { and, eq, isNotNull, lt, sql } from 'drizzle-orm'
 import { getDb, schema } from '@/lib/db'
 
-/** Retencja danych (ADR 001 §6): audyt 12 mies., licencje wygasłe 12 mies. → anonimizacja, sesje i webhooki — krótko. */
+/** Retencja danych (ADR 001 §6): audyt 12 mies., licencje wygasłe 12 mies. → anonimizacja, sesje i webhooki — krótko, leady 24 mies. od ostatniej zmiany (polityka prywatności §3). */
 export const RETENTION_DAYS = {
   audit: 365,
   licenseAfterExpiry: 365,
   webhookEvents: 90,
   adminSessions: 30,
+  leads: 730,
 } as const
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -17,6 +18,7 @@ export interface RetentionResult {
   licensesAnonymised: number
   webhookEventsDeleted: number
   sessionsDeleted: number
+  leadsDeleted: number
 }
 
 export async function runRetention(now = Date.now()): Promise<RetentionResult> {
@@ -33,6 +35,10 @@ export async function runRetention(now = Date.now()): Promise<RetentionResult> {
     .delete(schema.adminSessions)
     .where(lt(schema.adminSessions.expiresAt, cutoff(now, RETENTION_DAYS.adminSessions)))
     .returning({ id: schema.adminSessions.id })
+  const oldLeads = await db
+    .delete(schema.leads)
+    .where(lt(schema.leads.updatedAt, cutoff(now, RETENTION_DAYS.leads)))
+    .returning({ id: schema.leads.id })
 
   // Subskrypcje, których okres skończył się dawno: anonimizacja e-maila i nazw urządzeń (zamówienia zostają bez e-maila).
   const expired = cutoff(now, RETENTION_DAYS.licenseAfterExpiry)
@@ -52,5 +58,5 @@ export async function runRetention(now = Date.now()): Promise<RetentionResult> {
     await db.update(schema.studioDevices).set({ name: '' }).where(eq(schema.studioDevices.licenseId, id))
     await db.update(schema.studioOrders).set({ email: anon }).where(eq(schema.studioOrders.licenseId, id))
   }
-  return { auditDeleted: audit.length, licensesAnonymised: stale.length, webhookEventsDeleted: events.length, sessionsDeleted: sessions.length }
+  return { auditDeleted: audit.length, licensesAnonymised: stale.length, webhookEventsDeleted: events.length, sessionsDeleted: sessions.length, leadsDeleted: oldLeads.length }
 }

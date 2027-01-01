@@ -78,6 +78,13 @@
       "when": 1793652745297,
       "tag": "0010_studio_releases_plan_price",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798826602138,
+      "tag": "0011_leads",
+      "breakpoints": true
     }
   ]
 }
